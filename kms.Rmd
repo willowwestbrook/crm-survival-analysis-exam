@@ -1,0 +1,163 @@
+---
+title: "R Notebook"
+output:
+  pdf_document: default
+  html_notebook: default
+---
+
+This is an [R Markdown](http://rmarkdown.rstudio.com) Notebook. When you execute code within the notebook, the results appear beneath the code. 
+
+Try executing this chunk by clicking the *Run* button within the chunk or by placing your cursor inside it and pressing *Ctrl+Shift+Enter*. 
+
+```{r}
+# Set working directory
+setwd("C:/Users/willo/OneDrive/Documents/MSBA Program Classes/CRM Analytics")
+
+# Set CRAN mirror
+options(repos = c(CRAN = "https://cran.rstudio.com/"))
+
+# Install necessary packages
+install.packages("tidyverse")
+install.packages("ggplot2")
+install.packages("car")
+install.packages("dplyr")
+install.packages("beanplot")
+install.packages("GGally")
+install.packages("survival")
+install.packages("survminer")
+install.packages("arules")
+install.packages("arulesViz")
+install.packages("survRM2")
+
+# Load libraries
+library(survival)
+library(survminer)
+library(tidyverse)
+library(ggplot2)
+library(car)
+library(dplyr)
+library(beanplot)
+library(GGally)
+library(arules)
+library(arulesViz)
+library(survRM2)
+
+dataset1 <- read.csv('final1.csv')
+# Ensure the dataset is clean and properly formatted
+dataset1 <- dataset1[complete.cases(dataset1), ]
+dataset1$Contract <- as.factor(dataset1$Contract)
+dataset1$Retention <- ifelse(dataset1$Churn == "No", 1, 0)
+
+#visualize the dataset
+boxplot(TotalCharges ~ Contract, data = dataset1, main = "TotalCharges by 
+        Contract", xlab = "Contract", ylab = "Total Charges")
+
+# ANOVA Test
+anova_result <- aov(TotalCharges ~ Contract, data = dataset1)
+summary(anova_result)
+# The ANOVA output indicates a statistically significant difference in 
+# TotalCharges across the different Contract types.
+
+# Question 2
+boxplot(MonthlyCharges ~ gender, data = dataset1, main = 
+          "MonthlyCharges by Gender", xlab = "Gender", ylab = "Monthly Charges")
+
+# T-test results
+t_test_result <- t.test(MonthlyCharges ~ gender, data = dataset1)
+t_test_result
+
+# Question 3
+# Logistic regression model
+logistic_model <- glm(Retention ~ tenure + MonthlyCharges + TotalCharges + 
+                        Contract + InternetService, data = dataset1,
+                      family = binomial)
+summary(logistic_model)
+
+# Question 4a
+# Survival analysis
+surv_obj <- Surv(dataset1$tenure, dataset1$Retention)
+surv_fit <- survfit(surv_obj ~ 1, data = dataset1)
+
+# Survival curve
+ggsurvplot(surv_fit, data = dataset1, main = "Overall Survival Curve",
+           xlab = "Time (Tenure)", ylab = "Survival Probability")
+
+# Question 4b
+# Differ by gender
+surv_fit_gender <- survfit(surv_obj ~ gender, data = dataset1)
+ggsurvplot(surv_fit_gender, data = dataset1, main = "Survival by Gender", 
+           xlab = "Time (Tenure)", ylab = "Survival Probability")
+
+# Question 4c
+# Cox regression
+cox_model <- coxph(surv_obj ~ gender + SeniorCitizen + Partner + Dependents, data = dataset1)
+summary(cox_model)
+
+# Question 4d
+rmst_result <- tryCatch({
+  rmst2(dataset1$tenure, dataset1$Retention, factor(dataset1$Contract), tau = 30)
+}, error = function(e) {
+  message("Error in rmst2: ", e$message)
+  NULL
+})
+if (!is.null(rmst_result)) {
+  print(rmst_result)
+}
+
+# Question 5
+total_charges_threshold <- quantile(dataset1$TotalCharges, 0.90, na.rm = TRUE)
+monthly_charges_threshold <- quantile(dataset1$MonthlyCharges, 0.90, na.rm = TRUE)
+
+top_10_both <- dataset1[dataset1$TotalCharges > total_charges_threshold & 
+                          dataset1$MonthlyCharges > monthly_charges_threshold, ]
+num_top_10_both <- nrow(top_10_both)
+num_top_10_both
+
+# Dataset 2
+# Part a
+dataset2 <- read.csv('Online Retail.csv')
+
+# Convert data into transaction format
+transaction_data <- as(split(dataset2$StockCode, dataset2$InvoiceNo), "transactions")
+
+summary(transaction_data)
+# The transaction data gives some interesting insights into what’s going on 
+# with customer purchases...
+
+# Part b
+item_frequency <- itemFrequency(transaction_data, type = "absolute")
+
+# Top 20 most purchased products
+top_20_products <- sort(item_frequency, decreasing = TRUE)[1:20]
+
+# Bar plot of the top 20 products
+barplot(top_20_products, main = "Top 20 Most Frequently Purchased Products",
+        xlab = "StockCode", ylab = "Frequency", las = 2, col = "blue")
+
+# Part c
+rules <- apriori(transaction_data, parameter = list(supp = 0.005, conf = 0.8, maxlen = 5))
+
+# Rules by lift and get the top 20
+top_20_lift <- head(sort(rules, by = "lift"), 20)
+inspect(top_20_lift)
+
+# Part d
+# Rules by confidence and get the top 20
+top_20_confidence <- head(sort(rules, by = "confidence"), 20)
+inspect(top_20_confidence)
+
+# Part e
+# Attempt to plot
+plot(top_20_lift, 
+     method = "graph", 
+     engine = "htmlwidget", 
+     shading = "lift",
+     igraphLayout = "layout_nicely")
+
+```
+
+Add a new chunk by clicking the *Insert Chunk* button on the toolbar or by pressing *Ctrl+Alt+I*.
+
+When you save the notebook, an HTML file containing the code and output will be saved alongside it (click the *Preview* button or press *Ctrl+Shift+K* to preview the HTML file).
+
+The preview shows you a rendered HTML copy of the contents of the editor. Consequently, unlike *Knit*, *Preview* does not run any R code chunks. Instead, the output of the chunk when it was last run in the editor is displayed.
